@@ -1,4 +1,4 @@
-// =====================================================================
+-// =====================================================================
 // Atividade 6 — Versão INICIAL (sem tratamento de exceções)
 //
 // Este código controla erros do jeito "tradicional": retornando
@@ -6,53 +6,55 @@
 // de negócio. Sua tarefa é refatorá-lo conforme as questões 1 a 7 do
 // enunciado, usando exceções personalizadas (AplicacaoError e derivadas).
 // =====================================================================
+// Classes de exceções especificas 
+export class ValorInvalidoException extends Error{
+  constructor(message: string){
+    super(message);
+  }
+}
 
+export class AplicacaoError extends Error{
+  constructor (message: string){
+    super(message);
+  }
+}
 // Classes de domínio
 export class Conta {
   private _numero: string;
-  private _saldo: number;
-
+  private _saldo: number = 0;
+  
   constructor(numero: string, saldoInicial: number) {
     this._numero = numero;
-    this._saldo = saldoInicial;
+    this.creditar(saldoInicial); //Questão 3
   }
-
   public get numero(): string {
     return this._numero;
   }
-
   public get saldo(): number {
     return this._saldo;
   }
-
-  public creditar(valor: number): boolean {
+  private validaValor(valor: number){
     if (valor <= 0) {
-      console.log("Valor inválido");
-      return false;
-    } else {
+      throw new AplicacaoError("Valor inválido. Deve ser positivo.");
+    } 
+  }
+  public creditar(valor: number): boolean {
+      this.validaValor(valor);// Questão 3
       this._saldo += valor;
       return true;
-    }
   }
-
-  public sacar(valor: number): boolean {
-    if (valor <= 0) {
-      console.log("Valor inválido");
-      return false;
-    } else if (valor > this._saldo) {
-      console.log("Saldo insuficiente");
-      return false;
-    } else {
-      this._saldo -= valor;
-      return true;
-    }
+  public sacar(valor: number): void {
+    this.validaValor(valor); //questão 4
+    if (valor > this._saldo) {
+      throw new AplicacaoError("Saldo insuficiente");
+    } 
+    this._saldo -= valor;
   }
-
   public transferir(contaDestino: Conta, valor: number): void {
     this.sacar(valor);
     contaDestino.creditar(valor);
   }
-}
+} //final da classe Conta
 
 export class Poupanca extends Conta {
   private _taxaJuros: number;
@@ -70,8 +72,13 @@ export class Poupanca extends Conta {
 
 export class Banco {
   private contas: Conta[] = [];
+  constructor(private limiteContas: number){} //Questão 2
 
   public inserir(conta: Conta): void {
+  //Questão 2
+    if(this.contas.length>=this.limiteContas){
+      throw new AplicacaoError("Limite de contas excedido.")
+    }
     this.contas.push(conta);
   }
 
@@ -87,7 +94,11 @@ export class Banco {
   public creditar(numero: string, valor: number): void {
     const procurada = this.consultar(numero);
     if (procurada !== null) {
-      procurada.creditar(valor);
+      try{
+        procurada.creditar(valor);
+      } catch(e: Error){
+        console.log(e.message);
+      }
     } else {
       console.log("Conta não encontrada");
     }
@@ -113,16 +124,14 @@ export class Banco {
   }
 
   public renderJuros(numero: string): void {
-    const conta = this.consultar(numero);
-    if (conta !== null) {
-      if (conta instanceof Poupanca) {
-        conta.renderJuros();
-      } else {
-        console.log("A conta não é uma poupança");
-      }
-    } else {
-      console.log("Conta não encontrada");
+    const conta = this.consultar(numero); // conta ou nulo
+    if (conta === null) {
+      throw new AplicacaoError("Conta não encontrada.");
     }
+    if (!(conta instanceof Poupanca)) {
+      throw new AplicacaoError("A conta não é uma poupança");
+    }
+    conta.renderJuros();
   }
 }
 
